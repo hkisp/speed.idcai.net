@@ -1,0 +1,20 @@
+[Unit]
+Description=IDCai Tokyo speedtest backend for speed.idcai.net
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/python3 /usr/local/bin/speed-idcai-backend.py
+Restart=on-failure
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

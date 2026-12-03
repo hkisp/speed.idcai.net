@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tokyo speedtest — IDCai 数据中心人工智能</title>
+  <meta name="description" content="IDCai（数据中心人工智能）Tokyo speedtest：同机实测空闲/负载延迟、抖动、丢包、下载与上传速率，节点位于东京。">
+  <meta name="theme-color" content="#1D2133">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="16" r="11" stroke="url(#mark-grad)" stroke-width="2.4"/>
+            <circle cx="16" cy="16" r="3" fill="#00E2D0"/>
+            <defs>
+              <linearGradient id="mark-grad" x1="8" y1="4" x2="24" y2="28">
+                <stop offset="0%" stop-color="#00E2D0"/>
+                <stop offset="100%" stop-color="#00D7ED"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-badge">IDCai</span>
+          <h1 class="brand-title">Tokyo speedtest</h1>
+          <p class="brand-subtitle">数据中心人工智能 · 节点位于东京</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="metrics-row" id="metrics-row" hidden aria-live="polite">
+        <article class="metric">
+          <div class="metric-label">下载 <span>Download</span></div>
+          <div class="metric-value"><strong id="res-download">--</strong><small class="unit-speed">Mbps</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">上传 <span>Upload</span></div>
+          <div class="metric-value"><strong id="res-upload">--</strong><small class="unit-speed">Mbps</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">空闲延迟 <span>Idle Ping</span></div>
+          <div class="metric-value"><strong id="res-ping">--</strong><small>ms</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">负载延迟 <span>Loaded</span></div>
+          <div class="metric-value"><strong id="res-loaded">--</strong><small>ms</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">丢包 <span>Loss</span></div>
+          <div class="metric-value"><strong id="res-loss">--</strong><small>%</small></div>
+        </article>
+      </section>
+
+      <section class="hero" aria-label="测速控制">
+        <div class="go-stage" id="go-stage">
+          <svg class="go-ring" id="go-ring" viewBox="0 0 210 210" aria-hidden="true">
+            <defs>
+              <linearGradient id="ring-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#00E2D0"/>
+                <stop offset="100%" stop-color="#00D7ED"/>
+              </linearGradient>
+            </defs>
+            <circle class="go-ring-track" cx="105" cy="105" r="98" fill="none"/>
+            <circle class="go-ring-progress" id="go-progress" cx="105" cy="105" r="98" fill="none" stroke="url(#ring-grad)"/>
+          </svg>
+          <button type="button" class="go-btn" id="start-btn" aria-label="开始测速">
+            <span class="go-label" id="go-label">测速</span>
+            <span class="go-readout" id="go-readout" hidden>
+              <span class="go-value" id="go-value">0.0</span>
+              <span class="go-unit" id="go-unit">Mbps</span>
+              <span class="go-phase" id="go-phase">测延迟</span>
+            </span>
+          </button>
+        </div>
+        <p class="phase-detail" id="phase-detail">点击按钮开始真实链路测试</p>
+        <p class="idle-hint" id="idle-hint">测速时请保持此页面在前台；切到其他标签页时，浏览器可能限速或推迟计时，结果可能偏低。</p>
+        <div class="chart-stack" id="chart-stack">
+          <div class="graph-wrap" id="graph-wrap" hidden>
+            <div class="graph-caption">吞吐曲线</div>
+            <canvas id="throughput-graph" width="640" height="140" role="img" aria-label="实时吞吐曲线"></canvas>
+          </div>
+          <div class="graph-wrap graph-wrap--ping" id="ping-graph-wrap" hidden>
+            <div class="graph-caption">
+              <span>持续延迟曲线</span>
+              <span class="graph-keys" aria-hidden="true">
+                <span class="graph-key graph-key--idle">空闲</span>
+                <span class="graph-key graph-key--down">下载负载</span>
+                <span class="graph-key graph-key--up">上传负载</span>
+                <span class="graph-key graph-key--lost">超时</span>
+              </span>
+            </div>
+            <canvas id="ping-graph" width="640" height="140" role="img" aria-label="持续延迟曲线"></canvas>
+          </div>
+        </div>
+        <button type="button" class="btn-abort" id="abort-btn" hidden aria-label="停止当前测速">停止</button>
+        <div class="throttle-banner" id="throttle-banner" role="status" aria-live="polite" hidden>
+          <p class="throttle-text" id="throttle-text"></p>
+          <button type="button" class="btn-error-action" id="throttle-dismiss-btn">知道了</button>
+        </div>
+        <div class="error-banner" id="error-banner" role="alert" aria-live="assertive" data-kind="error" hidden>
+          <p class="error-text" id="error-text"></p>
+          <div class="error-actions" id="error-actions">
+            <button type="button" class="btn-error-action btn-error-action--primary" id="error-primary-btn" hidden></button>
+            <button type="button" class="btn-error-action" id="error-secondary-btn" hidden></button>
+            <button type="button" class="btn-error-action" id="error-dismiss-btn" aria-label="关闭错误提示">关闭提示</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="result-card" id="result-card" aria-label="本次测速结果" hidden>
+        <div class="result-card-head">
+          <div>
+            <h2 id="result-card-title">本次测速结果</h2>
+            <p class="result-meta" id="result-meta"></p>
+          </div>
+          <div class="score-badge" id="score-badge" data-grade="">
+            <span class="score-number" id="score-number">--</span>
+            <span class="score-label" id="score-label">综合评分</span>
+          </div>
+        </div>
+        <p class="stream-hint" id="stream-hint"></p>
+        <p class="result-flag" id="result-flag" hidden></p>
+        <dl class="result-grid">
+          <div><dt>下载</dt><dd><strong id="card-download">--</strong> <span class="unit-speed">Mbps</span></dd></div>
+          <div><dt>上传</dt><dd><strong id="card-upload">--</strong> <span class="unit-speed">Mbps</span></dd></div>
+          <div><dt>空闲延迟</dt><dd><strong id="card-ping">--</strong> ms</dd></div>
+          <div><dt>空闲抖动</dt><dd><strong id="card-jitter">--</strong> ms</dd></div>
+          <div><dt>下载负载延迟</dt><dd><strong id="card-loaded-down">--</strong> ms</dd></div>
+          <div><dt>上传负载延迟</dt><dd><strong id="card-loaded-up">--</strong> ms</dd></div>
+          <div><dt>负载抖动</dt><dd><strong id="card-loaded-jitter">--</strong> ms</dd></div>
+          <div><dt>丢包</dt><dd><strong id="card-loss">--</strong>%</dd></div>
+        </dl>
+
+        <section class="subcard latency-chart-block" id="latency-chart-block" aria-labelledby="latency-chart-title">
+          <div class="subcard-head">
+            <h3 id="latency-chart-title">空闲与负载延迟对比</h3>
+            <span class="subcard-badge" id="latency-summary-badge" aria-live="polite"></span>
+          </div>
+          <div class="latency-bars" id="latency-bars" role="list" aria-label="空闲与负载延迟柱状对比">
+            <div class="latency-bar-row" role="listitem">
+              <div class="latency-bar-meta">
+                <span class="latency-bar-name">空闲延迟</span>
+                <span class="latency-bar-val"><strong id="bar-idle-val">--</strong> <small class="latency-bar-delta" id="bar-idle-note">基准</small></span>
+              </div>
+              <div class="latency-track" aria-hidden="true">
+                <div class="latency-fill latency-fill--idle" id="bar-idle-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="latency-bar-row" role="listitem">
+              <div class="latency-bar-meta">
+                <span class="latency-bar-name">下载负载延迟</span>
+                <span class="latency-bar-val"><strong id="bar-down-val">--</strong> <small class="latency-bar-delta" id="bar-down-note">--</small></span>
+              </div>
+              <div class="latency-track" aria-hidden="true">
+                <div class="latency-fill latency-fill--down" id="bar-down-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="latency-bar-row" role="listitem">
+              <div class="latency-bar-meta">
+                <span class="latency-bar-name">上传负载延迟</span>
+                <span class="latency-bar-val"><strong id="bar-up-val">--</strong> <small class="latency-bar-delta" id="bar-up-note">--</small></span>
+              </div>
+              <div class="latency-track" aria-hidden="true">
+                <div class="latency-fill latency-fill--up" id="bar-up-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+          <p class="latency-explainer">
+            为什么负载时延迟会升高？当下载或上传跑满链路带宽时，沿途路由器、光猫或运营商网关的发送队列容易出现数据包排队与缓冲区积压，后续探测包需等待队列消化后才能转发，从而使负载延迟高于空闲延迟；两者越接近，链路满载响应越稳定。
+          </p>
+        </section>
+
+        <section class="subcard comparison-block" id="comparison-block" aria-labelledby="comparison-title" aria-live="polite">
+          <div class="subcard-head">
+            <h3 id="comparison-title">历史结果对比</h3>
+            <span class="subcard-note" id="comparison-scope"></span>
+          </div>
+          <p class="comparison-empty" id="comparison-empty" hidden>暂无更早的本地历史记录，完成下次测速后将自动对比上次结果与历史均值。</p>
+          <div class="comparison-grid" id="comparison-grid"></div>
+        </section>
+
+        <div class="result-actions">
+          <button type="button" class="btn-copy" id="copy-btn">复制结果</button>
+          <button type="button" class="btn-copy" id="save-image-btn">保存结果图</button>
+          <button type="button" class="btn-copy btn-copy--primary" id="retest-btn">再测一次</button>
+          <span class="copy-feedback" id="copy-feedback" role="status" aria-live="polite" hidden>已复制</span>
+        </div>
+      </section>
+
+      <div class="hero-actions">
+        <button type="button" class="text-action" id="history-toggle" aria-expanded="false" aria-controls="history-panel">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="8"/>
+            <path d="M12 8v4l3 2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>测速历史</span>
+          <span class="action-count" id="history-count" hidden>0</span>
+        </button>
+        <button type="button" class="text-action" id="unit-toggle" aria-label="切换速率单位，当前为 Mbps">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M5 8h14M5 16h14M9 8v8M15 8v8" stroke-linecap="round"/>
+          </svg>
+          单位/量程 · <span id="unit-toggle-label">Mbps</span>
+        </button>
+        <button type="button" class="text-action" id="stream-toggle" aria-label="切换单线程或多线程测速，当前为多线程">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 7h16M4 12h10M4 17h13" stroke-linecap="round"/>
+          </svg>
+          线程 · <span id="stream-toggle-label">多线程</span>
+        </button>
+        <button type="button" class="text-action" id="duration-toggle" aria-label="切换下载与上传测速时长，当前为 10 秒">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="8"/>
+            <path d="M12 8v4l3 1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          时长 · <span id="duration-toggle-label">10 秒</span>
+        </button>
+      </div>
+
+      <div class="meta-row">
+        <div class="meta-item">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="8"/>
+            <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>IP <strong id="visitor-ip">检测中…</strong> <span class="ip-ver" id="ip-version"></span></span>
+          <button type="button" class="btn-inline-retry" id="ip-retry-btn" aria-label="重新获取客户端 IP" hidden>重试</button>
+        </div>
+        <div class="meta-item" id="isp-wrap">
+          <span>网络 <strong id="visitor-isp">检测中…</strong></span>
+          <button type="button" class="btn-inline-retry" id="isp-retry-btn" aria-label="重新查询网络运营商" hidden>重试</button>
+        </div>
+        <div class="meta-item" id="node-status">
+          <span class="node-dot" id="node-dot"></span>
+          <span id="node-status-text">当前测速点：东京</span>
+        </div>
+      </div>
+      <p class="ipv6-note" id="ipv6-note">本站东京节点目前提供 IPv4 测速，主机暂无公网 IPv6。</p>
+
+      <section class="history-panel" id="history-panel" aria-label="测速历史" hidden>
+        <div class="history-header">
+          <div class="history-title-wrap">
+            <h2 class="history-title">测速历史</h2>
+            <span class="history-feedback" id="history-feedback" role="status" aria-live="polite" hidden></span>
+          </div>
+          <div class="history-actions">
+            <button type="button" class="btn-clear-history btn-export-csv" id="export-csv-btn" aria-label="导出本地测速历史为 CSV 文件">导出 CSV</button>
+            <button type="button" class="btn-clear-history" id="clear-history-btn" aria-label="清空本地测速历史记录">清空记录</button>
+          </div>
+        </div>
+        <p class="history-empty" id="history-empty" hidden>暂无本地测速记录</p>
+        <div class="history-table-wrap" id="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>空闲延迟</th>
+                <th>负载延迟</th>
+                <th>丢包</th>
+                <th>下载</th>
+                <th>上传</th>
+                <th>评分</th>
+                <th>回看</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tools-grid">
+        <section class="tool-card" aria-label="延迟探测">
+          <div class="tool-head">
+            <h2>延迟探测</h2>
+            <button type="button" class="text-action text-action--small" id="ping-tool-btn" aria-label="开始向东京节点发送延迟探测">开始探测</button>
+          </div>
+          <p class="tool-desc">仅向东京节点发送轻量探测，不跑满带宽。探测过程会绘制持续延迟曲线。</p>
+          <p class="tool-status" id="ping-tool-status" role="status" aria-live="polite" hidden></p>
+          <div class="graph-wrap graph-wrap--ping tool-ping-graph" id="ping-tool-graph-wrap" hidden>
+            <div class="graph-caption">持续延迟曲线</div>
+            <canvas id="ping-tool-graph" width="640" height="140" role="img" aria-label="延迟探测持续曲线"></canvas>
+          </div>
+          <div class="ping-stats" id="ping-tool-stats">
+            <div><span>最小</span><strong id="pt-min">--</strong></div>
+            <div><span>平均</span><strong id="pt-avg">--</strong></div>
+            <div><span>最大</span><strong id="pt-max">--</strong></div>
+            <div><span>抖动</span><strong id="pt-jitter">--</strong></div>
+            <div><span>丢包</span><strong id="pt-loss">--</strong></div>
+            <div><span>次数</span><strong id="pt-count">--</strong></div>
+          </div>
+        </section>
+
+        <section class="tool-card" aria-label="路由追踪">
+          <div class="tool-head">
+            <h2>路由追踪</h2>
+            <button type="button" class="text-action text-action--small" id="trace-btn" aria-label="从东京节点向本机公网 IP 发起路由追踪">追踪到本机 IP</button>
+          </div>
+          <p class="tool-desc">由东京节点向您的公网 IP 发起追踪，不接受自定义目标。</p>
+          <div class="trace-status-row">
+            <p class="tool-status" id="trace-status" role="status" aria-live="polite"></p>
+            <button type="button" class="btn-inline-retry" id="trace-recovery-btn" hidden>重试追踪</button>
+          </div>
+          <div class="trace-wrap" id="trace-wrap" hidden>
+            <table class="history-table">
+              <thead><tr><th>跳数</th><th>地址</th><th>延迟</th></tr></thead>
+              <tbody id="trace-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="connectivity" aria-label="网络连通性测试">
+        <div class="connectivity-header">
+          <h2>网络连通性测试</h2>
+          <button type="button" class="text-action text-action--small" id="reconnect-btn" aria-label="重新探测各地与东京节点的网络连通性">重新探测</button>
+        </div>
+        <div class="chip-row" id="chip-row">
+          <div class="chip" data-target="cloudflare"><span class="chip-name">Cloudflare</span><span class="chip-rtt" id="rtt-cloudflare">探测中</span></div>
+          <div class="chip" data-target="google"><span class="chip-name">Google</span><span class="chip-rtt" id="rtt-google">探测中</span></div>
+          <div class="chip" data-target="github"><span class="chip-name">GitHub</span><span class="chip-rtt" id="rtt-github">探测中</span></div>
+          <div class="chip" data-target="quad9"><span class="chip-name">Quad9</span><span class="chip-rtt" id="rtt-quad9">探测中</span></div>
+          <div class="chip" data-target="wikipedia"><span class="chip-name">Wikipedia</span><span class="chip-rtt" id="rtt-wikipedia">探测中</span></div>
+          <div class="chip" data-target="letsencrypt"><span class="chip-name">Let's Encrypt</span><span class="chip-rtt" id="rtt-letsencrypt">探测中</span></div>
+          <div class="chip" data-target="ietf"><span class="chip-name">IETF</span><span class="chip-rtt" id="rtt-ietf">探测中</span></div>
+          <div class="chip" data-target="kernel"><span class="chip-name">Kernel.org</span><span class="chip-rtt" id="rtt-kernel">探测中</span></div>
+          <div class="chip" data-target="tokyo"><span class="chip-name">东京节点</span><span class="chip-rtt" id="rtt-tokyo">探测中</span></div>
+        </div>
+      </section>
+
+      <section class="explainer-section" id="explainer-section" aria-labelledby="explainer-title">
+        <div class="explainer-head">
+          <h2 id="explainer-title">这些数字是什么意思</h2>
+          <p class="explainer-subtitle">所有指标均为当前浏览器与东京节点之间的真实测量结果，供评估实际链路质量参考。</p>
+        </div>
+        <dl class="explainer-grid">
+          <div class="explainer-item">
+            <dt>下载速率（Download）</dt>
+            <dd>从东京节点向本机传输数据的持续速率。数值越高，网页加载、大文件下载与高清视频缓冲越快。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>上传速率（Upload）</dt>
+            <dd>从本机向东京节点发送数据的速率。数值越高，云盘备份、远程桌面回传与视频会议画面越流畅。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>空闲延迟（Idle Ping）</dt>
+            <dd>网络未跑满时一次轻量往返东京节点的耗时（ms）。受跨国物理距离与路由绕行影响，数值越低响应越快。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>负载延迟（Loaded Latency）</dt>
+            <dd>全速下载或上传期间测得的往返延迟。若明显高于空闲延迟，说明链路满载时沿途存在排队与缓冲积压。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>抖动（Jitter）</dt>
+            <dd>连续多次延迟测量之间的波动幅度（ms）。抖动越低，语音通话、在线协作和实时连接越稳定。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>丢包率（Packet Loss）</dt>
+            <dd>测速探测中超时或未正常返回的比例（%）。理想链路应接近 0%；持续丢包会导致重传与明显卡顿。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>综合评分（0–100）</dt>
+            <dd>综合下载、上传、空闲延迟、抖动、丢包及负载延迟增幅计算得到的参考分，便于对比不同时间段的链路表现。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>单位换算（Mbps 与 MB/s）</dt>
+            <dd>宽带通常以 Mbps（兆比特每秒）标注，浏览器下载常显示 MB/s（兆字节每秒）。1 字节 = 8 比特，即 8 Mbps = 1 MB/s。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>持续延迟曲线</dt>
+            <dd>测速全程连续向东京节点发送轻量探测并绘制往返延迟。空闲、下载负载与上传负载用不同颜色区分；超时以红色标记。可对照曲线观察抖动与满载排队。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>测速时长</dt>
+            <dd>可在 5、10、15、20 秒之间切换下载与上传各自的测量时间。时长更长通常更接近稳态速率，短测则更快出结果。空闲延迟采样次数不受此时长影响。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>历史回看</dt>
+            <dd>点击测速历史中的一行或「回看」，即可在结果区重新展示该次记录及当时保存的延迟曲线，不会重新占用带宽。</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>后台限速提示</dt>
+            <dd>浏览器在后台标签页常会降低计时器频率或限制网络调度。若测速期间离开本页，结果可能偏低或不准确；页面会给出提示，建议回到前台后重新测速。</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>IDCai Tokyo speedtest · 节点位于东京</p>
+      <p>同机直连测速 · 仅使用当前浏览器本地存储记录结果，不收集任何个人数据</p>
+      <p class="footer-credit">本站由 Google Antigravity 生成</p>
+    </footer>
+  </div>
+
+  <script src="js/gauge.js"></script>
+  <script src="js/speedtest.js"></script>
+</body>
+</html>
