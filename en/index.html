@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tokyo speedtest — IDCai 数据中心人工智能</title>
+  <meta name="description" content="IDCai (数据中心人工智能) Tokyo speedtest: live same-host measurements of idle and loaded latency, jitter, packet loss, and download and upload rates. The node is in Tokyo.">
+  <meta name="theme-color" content="#1D2133">
+  <link rel="alternate" hreflang="zh-CN" href="https://speed.idcai.net/">
+  <link rel="alternate" hreflang="zh-HK" href="https://speed.idcai.net/hk/">
+  <link rel="alternate" hreflang="en" href="https://speed.idcai.net/en/">
+  <link rel="alternate" hreflang="x-default" href="https://speed.idcai.net/">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="16" r="11" stroke="url(#mark-grad)" stroke-width="2.4"/>
+            <circle cx="16" cy="16" r="3" fill="#00E2D0"/>
+            <defs>
+              <linearGradient id="mark-grad" x1="8" y1="4" x2="24" y2="28">
+                <stop offset="0%" stop-color="#00E2D0"/>
+                <stop offset="100%" stop-color="#00D7ED"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-badge">IDCai</span>
+          <h1 class="brand-title">Tokyo speedtest</h1>
+          <p class="brand-subtitle">数据中心人工智能 · Node in Tokyo</p>
+        </div>
+      </div>
+      <nav class="lang-switch" aria-label="Language">
+        <a href="/" lang="zh-CN" hreflang="zh-CN">CN</a>
+        <span class="lang-switch-sep" aria-hidden="true">/</span>
+        <a href="/hk/" lang="zh-HK" hreflang="zh-HK">HK</a>
+        <span class="lang-switch-sep" aria-hidden="true">/</span>
+        <a href="/en/" lang="en" hreflang="en" aria-current="page">EN</a>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <section class="metrics-row" id="metrics-row" hidden aria-live="polite">
+        <article class="metric">
+          <div class="metric-label">Download</div>
+          <div class="metric-value"><strong id="res-download">--</strong><small class="unit-speed">Mbps</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">Upload</div>
+          <div class="metric-value"><strong id="res-upload">--</strong><small class="unit-speed">Mbps</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">Idle ping</div>
+          <div class="metric-value"><strong id="res-ping">--</strong><small>ms</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">Loaded latency</div>
+          <div class="metric-value"><strong id="res-loaded">--</strong><small>ms</small></div>
+        </article>
+        <article class="metric">
+          <div class="metric-label">Loss</div>
+          <div class="metric-value"><strong id="res-loss">--</strong><small>%</small></div>
+        </article>
+      </section>
+
+      <section class="hero" aria-label="Speed test controls">
+        <div class="go-stage" id="go-stage">
+          <svg class="go-ring" id="go-ring" viewBox="0 0 210 210" aria-hidden="true">
+            <defs>
+              <linearGradient id="ring-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#00E2D0"/>
+                <stop offset="100%" stop-color="#00D7ED"/>
+              </linearGradient>
+            </defs>
+            <circle class="go-ring-track" cx="105" cy="105" r="98" fill="none"/>
+            <circle class="go-ring-progress" id="go-progress" cx="105" cy="105" r="98" fill="none" stroke="url(#ring-grad)"/>
+          </svg>
+          <button type="button" class="go-btn" id="start-btn" aria-label="Start test">
+            <span class="go-label" id="go-label">Start</span>
+            <span class="go-readout" id="go-readout" hidden>
+              <span class="go-value" id="go-value">0.0</span>
+              <span class="go-unit" id="go-unit">Mbps</span>
+              <span class="go-phase" id="go-phase">Ping</span>
+            </span>
+          </button>
+        </div>
+        <p class="phase-detail" id="phase-detail">Click the button to start a live path test</p>
+        <p class="idle-hint" id="idle-hint">Keep this page in the foreground during the test. Switching to another tab may cause the browser to throttle or delay timers, and results may come out low.</p>
+        <div class="chart-stack" id="chart-stack">
+          <div class="graph-wrap" id="graph-wrap" hidden>
+            <div class="graph-caption">Throughput</div>
+            <canvas id="throughput-graph" width="640" height="140" role="img" aria-label="Live throughput chart"></canvas>
+          </div>
+          <div class="graph-wrap graph-wrap--ping" id="ping-graph-wrap" hidden>
+            <div class="graph-caption">
+              <span>Continuous latency</span>
+              <span class="graph-keys" aria-hidden="true">
+                <span class="graph-key graph-key--idle">Idle</span>
+                <span class="graph-key graph-key--down">Download load</span>
+                <span class="graph-key graph-key--up">Upload load</span>
+                <span class="graph-key graph-key--lost">Timeout</span>
+              </span>
+            </div>
+            <canvas id="ping-graph" width="640" height="140" role="img" aria-label="Continuous latency chart"></canvas>
+          </div>
+        </div>
+        <button type="button" class="btn-abort" id="abort-btn" hidden aria-label="Stop the current test">Stop</button>
+        <div class="throttle-banner" id="throttle-banner" role="status" aria-live="polite" hidden>
+          <p class="throttle-text" id="throttle-text"></p>
+          <button type="button" class="btn-error-action" id="throttle-dismiss-btn">Got it</button>
+        </div>
+        <div class="error-banner" id="error-banner" role="alert" aria-live="assertive" data-kind="error" hidden>
+          <p class="error-text" id="error-text"></p>
+          <div class="error-actions" id="error-actions">
+            <button type="button" class="btn-error-action btn-error-action--primary" id="error-primary-btn" hidden></button>
+            <button type="button" class="btn-error-action" id="error-secondary-btn" hidden></button>
+            <button type="button" class="btn-error-action" id="error-dismiss-btn" aria-label="Dismiss error notice">Dismiss</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="result-card" id="result-card" aria-label="This test result" hidden>
+        <div class="result-card-head">
+          <div>
+            <h2 id="result-card-title">This test result</h2>
+            <p class="result-meta" id="result-meta"></p>
+          </div>
+          <div class="score-badge" id="score-badge" data-grade="">
+            <span class="score-number" id="score-number">--</span>
+            <span class="score-label" id="score-label">Score</span>
+          </div>
+        </div>
+        <p class="stream-hint" id="stream-hint"></p>
+        <p class="result-flag" id="result-flag" hidden></p>
+        <dl class="result-grid">
+          <div><dt>Download</dt><dd><strong id="card-download">--</strong> <span class="unit-speed">Mbps</span></dd></div>
+          <div><dt>Upload</dt><dd><strong id="card-upload">--</strong> <span class="unit-speed">Mbps</span></dd></div>
+          <div><dt>Idle ping</dt><dd><strong id="card-ping">--</strong> ms</dd></div>
+          <div><dt>Idle jitter</dt><dd><strong id="card-jitter">--</strong> ms</dd></div>
+          <div><dt>Download loaded latency</dt><dd><strong id="card-loaded-down">--</strong> ms</dd></div>
+          <div><dt>Upload loaded latency</dt><dd><strong id="card-loaded-up">--</strong> ms</dd></div>
+          <div><dt>Loaded jitter</dt><dd><strong id="card-loaded-jitter">--</strong> ms</dd></div>
+          <div><dt>Loss</dt><dd><strong id="card-loss">--</strong>%</dd></div>
+        </dl>
+
+        <section class="subcard latency-chart-block" id="latency-chart-block" aria-labelledby="latency-chart-title">
+          <div class="subcard-head">
+            <h3 id="latency-chart-title">Idle vs loaded latency</h3>
+            <span class="subcard-badge" id="latency-summary-badge" aria-live="polite"></span>
+          </div>
+          <div class="latency-bars" id="latency-bars" role="list" aria-label="Idle vs loaded latency bar comparison">
+            <div class="latency-bar-row" role="listitem">
+              <div class="latency-bar-meta">
+                <span class="latency-bar-name">Idle ping</span>
+                <span class="latency-bar-val"><strong id="bar-idle-val">--</strong> <small class="latency-bar-delta" id="bar-idle-note">Baseline</small></span>
+              </div>
+              <div class="latency-track" aria-hidden="true">
+                <div class="latency-fill latency-fill--idle" id="bar-idle-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="latency-bar-row" role="listitem">
+              <div class="latency-bar-meta">
+                <span class="latency-bar-name">Download loaded latency</span>
+                <span class="latency-bar-val"><strong id="bar-down-val">--</strong> <small class="latency-bar-delta" id="bar-down-note">--</small></span>
+              </div>
+              <div class="latency-track" aria-hidden="true">
+                <div class="latency-fill latency-fill--down" id="bar-down-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="latency-bar-row" role="listitem">
+              <div class="latency-bar-meta">
+                <span class="latency-bar-name">Upload loaded latency</span>
+                <span class="latency-bar-val"><strong id="bar-up-val">--</strong> <small class="latency-bar-delta" id="bar-up-note">--</small></span>
+              </div>
+              <div class="latency-track" aria-hidden="true">
+                <div class="latency-fill latency-fill--up" id="bar-up-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+          <p class="latency-explainer">
+            Why does latency rise under load? When a download or upload fills the path, send queues on routers, gateways, or the ISP can back up. Later probe packets have to wait for the queue to drain before they are forwarded, so loaded latency is higher than idle ping. The closer the two are, the more stable the path stays when fully loaded.
+          </p>
+        </section>
+
+        <section class="subcard comparison-block" id="comparison-block" aria-labelledby="comparison-title" aria-live="polite">
+          <div class="subcard-head">
+            <h3 id="comparison-title">Compare with history</h3>
+            <span class="subcard-note" id="comparison-scope"></span>
+          </div>
+          <p class="comparison-empty" id="comparison-empty" hidden>No earlier local history yet. After the next test, results will be compared automatically with the last test and the historical average.</p>
+          <div class="comparison-grid" id="comparison-grid"></div>
+        </section>
+
+        <div class="result-actions">
+          <button type="button" class="btn-copy" id="copy-btn">Copy results</button>
+          <button type="button" class="btn-copy" id="save-image-btn">Save result image</button>
+          <button type="button" class="btn-copy btn-copy--primary" id="retest-btn">Test again</button>
+          <span class="copy-feedback" id="copy-feedback" role="status" aria-live="polite" hidden>Copied</span>
+        </div>
+      </section>
+
+      <div class="hero-actions">
+        <button type="button" class="text-action" id="history-toggle" aria-expanded="false" aria-controls="history-panel">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="8"/>
+            <path d="M12 8v4l3 2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Test history</span>
+          <span class="action-count" id="history-count" hidden>0</span>
+        </button>
+        <button type="button" class="text-action" id="unit-toggle" aria-label="Switch speed unit, currently Mbps">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M5 8h14M5 16h14M9 8v8M15 8v8" stroke-linecap="round"/>
+          </svg>
+          Units / scale · <span id="unit-toggle-label">Mbps</span>
+        </button>
+        <button type="button" class="text-action" id="stream-toggle" aria-label="Switch between single-thread and multi-thread testing, currently Multi-thread">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 7h16M4 12h10M4 17h13" stroke-linecap="round"/>
+          </svg>
+          Threads · <span id="stream-toggle-label">Multi-thread</span>
+        </button>
+        <button type="button" class="text-action" id="duration-toggle" aria-label="Switch download and upload test duration, currently 10 s">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="8"/>
+            <path d="M12 8v4l3 1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Duration · <span id="duration-toggle-label">10 s</span>
+        </button>
+      </div>
+
+      <div class="meta-row">
+        <div class="meta-item">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="8"/>
+            <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>IP <strong id="visitor-ip">Checking…</strong> <span class="ip-ver" id="ip-version"></span></span>
+          <button type="button" class="btn-inline-retry" id="ip-retry-btn" aria-label="Retry fetching the client IP" hidden>Retry</button>
+        </div>
+        <div class="meta-item" id="isp-wrap">
+          <span>Network <strong id="visitor-isp">Checking…</strong></span>
+          <button type="button" class="btn-inline-retry" id="isp-retry-btn" aria-label="Retry looking up the network operator" hidden>Retry</button>
+        </div>
+        <div class="meta-item" id="node-status">
+          <span class="node-dot" id="node-dot"></span>
+          <span id="node-status-text">Current test node: Tokyo</span>
+        </div>
+      </div>
+      <p class="ipv6-note" id="ipv6-note">The Tokyo node currently offers IPv4 testing. The host has no public IPv6.</p>
+
+      <section class="history-panel" id="history-panel" aria-label="Test history" hidden>
+        <div class="history-header">
+          <div class="history-title-wrap">
+            <h2 class="history-title">Test history</h2>
+            <span class="history-feedback" id="history-feedback" role="status" aria-live="polite" hidden></span>
+          </div>
+          <div class="history-actions">
+            <button type="button" class="btn-clear-history btn-export-csv" id="export-csv-btn" aria-label="Export local test history as a CSV file">Export CSV</button>
+            <button type="button" class="btn-clear-history" id="clear-history-btn" aria-label="Clear local test history">Clear history</button>
+          </div>
+        </div>
+        <p class="history-empty" id="history-empty" hidden>No local test records yet</p>
+        <div class="history-table-wrap" id="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Idle ping</th>
+                <th>Loaded latency</th>
+                <th>Loss</th>
+                <th>Download</th>
+                <th>Upload</th>
+                <th>Score</th>
+                <th>Review</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tools-grid">
+        <section class="tool-card" aria-label="Latency probe">
+          <div class="tool-head">
+            <h2>Latency probe</h2>
+            <button type="button" class="text-action text-action--small" id="ping-tool-btn" aria-label="Start sending latency probes to the Tokyo node">Start probing</button>
+          </div>
+          <p class="tool-desc">Sends lightweight probes only to the Tokyo node, without filling the path. A continuous latency chart is drawn during the probe.</p>
+          <p class="tool-status" id="ping-tool-status" role="status" aria-live="polite" hidden></p>
+          <div class="graph-wrap graph-wrap--ping tool-ping-graph" id="ping-tool-graph-wrap" hidden>
+            <div class="graph-caption">Continuous latency</div>
+            <canvas id="ping-tool-graph" width="640" height="140" role="img" aria-label="Latency probe continuous chart"></canvas>
+          </div>
+          <div class="ping-stats" id="ping-tool-stats">
+            <div><span>Min</span><strong id="pt-min">--</strong></div>
+            <div><span>Avg</span><strong id="pt-avg">--</strong></div>
+            <div><span>Max</span><strong id="pt-max">--</strong></div>
+            <div><span>Jitter</span><strong id="pt-jitter">--</strong></div>
+            <div><span>Loss</span><strong id="pt-loss">--</strong></div>
+            <div><span>Count</span><strong id="pt-count">--</strong></div>
+          </div>
+        </section>
+
+        <section class="tool-card" aria-label="Traceroute">
+          <div class="tool-head">
+            <h2>Traceroute</h2>
+            <button type="button" class="text-action text-action--small" id="trace-btn" aria-label="Run a traceroute from the Tokyo node to this device's public IP">Trace to my IP</button>
+          </div>
+          <p class="tool-desc">The Tokyo node traces to your public IP. Custom targets are not accepted.</p>
+          <div class="trace-status-row">
+            <p class="tool-status" id="trace-status" role="status" aria-live="polite"></p>
+            <button type="button" class="btn-inline-retry" id="trace-recovery-btn" hidden>Retry traceroute</button>
+          </div>
+          <div class="trace-wrap" id="trace-wrap" hidden>
+            <table class="history-table">
+              <thead><tr><th>Hop</th><th>Address</th><th>Latency</th></tr></thead>
+              <tbody id="trace-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="connectivity" aria-label="Connectivity tests">
+        <div class="connectivity-header">
+          <h2>Connectivity tests</h2>
+          <button type="button" class="text-action text-action--small" id="reconnect-btn" aria-label="Probe connectivity to regional targets and the Tokyo node again">Probe again</button>
+        </div>
+        <div class="chip-row" id="chip-row">
+          <div class="chip" data-target="cloudflare"><span class="chip-name">Cloudflare</span><span class="chip-rtt" id="rtt-cloudflare">Probing</span></div>
+          <div class="chip" data-target="google"><span class="chip-name">Google</span><span class="chip-rtt" id="rtt-google">Probing</span></div>
+          <div class="chip" data-target="github"><span class="chip-name">GitHub</span><span class="chip-rtt" id="rtt-github">Probing</span></div>
+          <div class="chip" data-target="quad9"><span class="chip-name">Quad9</span><span class="chip-rtt" id="rtt-quad9">Probing</span></div>
+          <div class="chip" data-target="wikipedia"><span class="chip-name">Wikipedia</span><span class="chip-rtt" id="rtt-wikipedia">Probing</span></div>
+          <div class="chip" data-target="letsencrypt"><span class="chip-name">Let's Encrypt</span><span class="chip-rtt" id="rtt-letsencrypt">Probing</span></div>
+          <div class="chip" data-target="ietf"><span class="chip-name">IETF</span><span class="chip-rtt" id="rtt-ietf">Probing</span></div>
+          <div class="chip" data-target="kernel"><span class="chip-name">Kernel.org</span><span class="chip-rtt" id="rtt-kernel">Probing</span></div>
+          <div class="chip" data-target="tokyo"><span class="chip-name">Tokyo node</span><span class="chip-rtt" id="rtt-tokyo">Probing</span></div>
+        </div>
+      </section>
+
+      <section class="explainer-section" id="explainer-section" aria-labelledby="explainer-title">
+        <div class="explainer-head">
+          <h2 id="explainer-title">What these numbers mean</h2>
+          <p class="explainer-subtitle">All metrics are live measurements between this browser and the Tokyo node, for assessing actual path quality.</p>
+        </div>
+        <dl class="explainer-grid">
+          <div class="explainer-item">
+            <dt>Download rate</dt>
+            <dd>The sustained rate of data transferred from the Tokyo node to this device. Higher values mean faster page loads, large-file downloads, and HD video buffering.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Upload rate</dt>
+            <dd>The rate of data sent from this device to the Tokyo node. Higher values make cloud backups, remote-desktop return traffic, and video-call picture smoother.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Idle ping</dt>
+            <dd>The time (ms) for a lightweight round trip to the Tokyo node when the path is not saturated. It is affected by intercontinental distance and routing detours; lower is more responsive.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Loaded latency</dt>
+            <dd>Round-trip latency measured during a full-speed download or upload. If it is clearly higher than idle ping, queues and bufferbloat are building up along the path under load.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Jitter</dt>
+            <dd>The variation (ms) between successive latency measurements. Lower jitter means more stable voice calls, online collaboration, and real-time connections.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Packet loss</dt>
+            <dd>The share (%) of test probes that timed out or did not return normally. An ideal path should be close to 0%; sustained loss causes retransmissions and noticeable stutter.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Overall score (0–100)</dt>
+            <dd>A 0–100 reference score combining download, upload, idle ping, jitter, packet loss, and the rise in loaded latency, to compare path quality over time.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Unit conversion (Mbps and MB/s)</dt>
+            <dd>Broadband is usually labeled in Mbps (megabits per second), while browser downloads often show MB/s (megabytes per second). 1 byte = 8 bits, so 8 Mbps = 1 MB/s.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Continuous latency chart</dt>
+            <dd>Throughout the test, lightweight probes are sent continuously to the Tokyo node and plotted as round-trip latency. Idle, download load, and upload load use different colors; timeouts are marked in red. Use the chart to inspect jitter and queuing under load.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Test duration</dt>
+            <dd>You can switch the download and upload measurement time among 5, 10, 15, and 20 seconds. Longer tests usually sit closer to a steady-state rate; shorter tests return results faster. The number of idle ping samples is not affected by this duration.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>History review</dt>
+            <dd>Click a row in the test history, or Review, to show that record and its saved latency chart in the results area, without using additional bandwidth.</dd>
+          </div>
+          <div class="explainer-item">
+            <dt>Background throttle hint</dt>
+            <dd>Browsers often slow timers or limit network scheduling in background tabs. If you leave this page during a test, results may be low or inaccurate. The page will show a notice; we recommend running the test again after returning to the foreground.</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>IDCai Tokyo speedtest · Node in Tokyo</p>
+      <p>Same-host direct speed test · Results are saved only in this browser's local storage; no personal data is collected</p>
+    </footer>
+  </div>
+
+  <script src="/en/js/gauge.js"></script>
+  <script src="/en/js/speedtest.js"></script>
+</body>
+</html>
