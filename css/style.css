@@ -1372,3 +1372,35 @@ html, body {
 @media (max-width: 540px) {
   .diag-grid { grid-template-columns: 1fr; }
 }
+
+/* Language switch (简 / 繁) */
+.site-header { justify-content: space-between; gap: 12px; }
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.lang-switch a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 6px 9px;
+  border-radius: 999px;
+}
+
+.lang-switch a:hover { color: var(--text-primary); }
+
+.lang-switch a[aria-current="page"] {
+  color: var(--cyan);
+  background: var(--cyan-soft);
+}
+
+.lang-switch-sep { color: var(--text-muted); opacity: 0.6; }

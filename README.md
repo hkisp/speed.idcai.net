@@ -2,11 +2,14 @@
 
 IDCai（数据中心人工智能）东京同机测速站点，已上线：<https://speed.idcai.net/>
 
+香港繁體中文版：<https://speed.idcai.net/hk/>（页面右上角可在简/繁之间切换）
+
 公开主机名只有 `speed.idcai.net`。前端是纯静态 HTML/CSS/JS，后端是仅依赖 Python 3 标准库的 HTTP 服务。
 
 ## 目录
 
 - `index.html`、`css/`、`js/`、`assets/`：静态前端与测速逻辑
+- `hk/index.html`、`hk/js/`：香港繁體中文版前端，共用根目录的 `css/` 与 `assets/`
 - `backend/server.py`：后端服务（与线上 `/usr/local/bin/speed-idcai-backend.py` 相同），监听 `127.0.0.1:18921`
 - `deploy/speed-idcai.service`：systemd 单元示例
 - `deploy/nginx-speed.idcai.net.conf`：Nginx 反代与静态站点示例
